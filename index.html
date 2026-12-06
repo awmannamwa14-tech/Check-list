@@ -1,0 +1,1139 @@
+```html
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>เช็คลิสต์ซื้อของ & สต็อกสินค้า (Compact)</title>
+    <!-- โหลด Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* ฟอนต์ระบบภาษาไทยที่คมชัดและโหลดทันทีไม่ต้องรอ External Font */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans Thai", "Sarabun", sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            background-color: #f4f8f5;
+            color: #1e293b;
+        }
+
+        /* ซ่อน Scrollbar ของแถบหมวดหมู่แต่ยังเลื่อนซ้ายขวาได้ */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* แอนิเมชันติ๊กถูกแบบกระชับ */
+        @keyframes popCheck {
+            0% { transform: scale(0.8); }
+            60% { transform: scale(1.12); }
+            100% { transform: scale(1); }
+        }
+        .animate-check {
+            animation: popCheck 0.2s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="pb-20 select-none text-[15px] leading-snug">
+
+    <!-- ========================================== -->
+    <!-- 1. ส่วนหัวแบบกะทัดรัด (Comfortable Compact Header) -->
+    <!-- ========================================== -->
+    <header class="sticky top-0 z-30 bg-white border-b border-emerald-200/80 shadow-xs">
+        <div class="max-w-2xl mx-auto px-3 pt-2.5 pb-2">
+            <!-- บรรทัดที่ 1: ชื่อแอป + สถิติสรุป + ปุ่มเครื่องมือ -->
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 text-base font-bold shadow-xs">🛒</span>
+                    <div class="truncate">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <h1 class="text-[17px] sm:text-[18px] font-bold text-slate-800 truncate">เช็คลิสต์ซื้อของ</h1>
+                            <span id="progressBadge" class="text-[13px] sm:text-[14px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-lg shrink-0">0/0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ยอดเงินรวม + ปุ่มเครื่องมือขนาดพอดีนิ้ว -->
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <span id="priceSummaryText" class="text-[13px] sm:text-[14px] font-bold text-amber-700 bg-amber-50 border border-amber-200/80 px-2 py-1 rounded-lg">฿0</span>
+                    
+                    <button onclick="openTemplateModal()" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 active:scale-95 text-emerald-800 border border-emerald-200 text-[13px] font-semibold flex items-center gap-1 transition" title="ชุดรายการซื้อบ่อย">
+                        <span>⭐</span><span class="hidden xs:inline sm:inline">ซื้อบ่อย</span>
+                    </button>
+
+                    <button onclick="copySummaryForLine()" class="p-2 rounded-lg bg-slate-100 hover:bg-emerald-50 active:scale-95 text-slate-700 hover:text-emerald-700 border border-slate-200 transition" title="คัดลอกสรุปส่ง LINE">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2"></path>
+                        </svg>
+                    </button>
+
+                    <button onclick="openToolsModal()" class="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 border border-slate-200 transition" title="จัดการและสำรองข้อมูล">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- หลอด Progress Bar -->
+            <div class="w-full bg-slate-100 rounded-full h-1.5 mt-2 overflow-hidden">
+                <div id="progressBar" class="bg-emerald-500 h-1.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+
+            <!-- บรรทัดที่ 2: แถบหมวดหมู่ (Category Tabs) ขยายให้อ่านง่ายและกดสะดวก -->
+            <div class="mt-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar" id="categoryTabsContainer">
+                <!-- สร้างโดย JavaScript -->
+            </div>
+        </div>
+    </header>
+
+    <!-- ========================================== -->
+    <!-- 2. พื้นที่เนื้อหาหลัก (Compact List Container) -->
+    <!-- ========================================== -->
+    <main class="max-w-2xl mx-auto px-2.5 pt-2.5 space-y-3">
+
+        <!-- แถบค้นหา + ตัวกรองด่วน -->
+        <div class="flex items-center gap-2">
+            <div class="relative flex-1">
+                <input type="text" id="searchInput" oninput="renderLists()" placeholder="ค้นหาในรายการ..." 
+                    class="w-full bg-white border border-slate-200 text-[15px] rounded-xl pl-8 pr-8 py-2 text-slate-700 focus:outline-none focus:border-emerald-500">
+                <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                </svg>
+                <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 text-sm p-0.5">✕</button>
+            </div>
+            <button onclick="openCategoryModal()" class="px-3 py-2 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl text-[13px] text-slate-700 font-semibold shrink-0">
+                ⚙️ หมวดหมู่
+            </button>
+        </div>
+
+        <!-- ส่วนที่ 1: รายการที่ยังไม่ได้หยิบ (Comfortable Compact Rows List) -->
+        <section class="bg-white rounded-2xl border border-emerald-200/80 shadow-xs overflow-hidden">
+            <div class="bg-emerald-50/90 px-3 py-2 border-b border-emerald-100 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                    <span class="text-[14px] font-bold text-emerald-900">ต้องซื้อ / รอหยิบ</span>
+                    <span id="unpickedCountBadge" class="text-[13px] font-bold text-emerald-700 bg-white px-2 py-0.2 rounded-full border border-emerald-200">0</span>
+                </div>
+                <span class="text-[12px] text-emerald-700 font-medium">แตะรายการเพื่อติ๊กถูก</span>
+            </div>
+
+            <!-- รายการแถวเดียวเรียงต่อกันคั่นด้วยเส้นบางๆ (divide-y) -->
+            <div id="unpickedList" class="divide-y divide-slate-100">
+                <!-- สร้างโดย JavaScript -->
+            </div>
+        </section>
+
+        <!-- ส่วนที่ 2: รายการที่หยิบใส่ตะกร้าแล้ว (Collapsible Section) -->
+        <section id="pickedSection" class="bg-white rounded-2xl border border-slate-200/90 overflow-hidden">
+            <!-- แถบหัวข้อที่กดพับเก็บ/ขยายได้ -->
+            <div class="bg-slate-50 px-3 py-2 flex items-center justify-between cursor-pointer hover:bg-slate-100/80 transition" onclick="togglePickedCollapse()">
+                <div class="flex items-center gap-2">
+                    <svg id="pickedChevron" class="w-4 h-4 text-slate-500 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path>
+                    </svg>
+                    <span class="text-[14px] font-bold text-slate-700">หยิบใส่ตะกร้าแล้ว</span>
+                    <span id="pickedCountBadge" class="text-[13px] font-bold text-slate-600 bg-slate-200/80 px-2 py-0.2 rounded-full">0</span>
+                </div>
+
+                <!-- ปุ่มจัดการด่วน (หยุด event propagation ไม่ให้ไปพับแถบ) -->
+                <div class="flex items-center gap-1.5" onclick="event.stopPropagation()">
+                    <button onclick="uncheckAllItems()" class="text-[12px] sm:text-[13px] text-slate-600 hover:text-emerald-700 font-semibold px-2 py-1 rounded-lg hover:bg-slate-200/60 transition">
+                        รีเซ็ตติ๊ก
+                    </button>
+                    <button onclick="clearPickedItems()" class="text-[12px] sm:text-[13px] text-rose-600 hover:text-rose-700 font-semibold px-2 py-1 rounded-lg hover:bg-rose-50 transition">
+                        ล้างที่หยิบ
+                    </button>
+                </div>
+            </div>
+
+            <!-- รายการที่ติ๊กถูกแล้ว -->
+            <div id="pickedListContainer" class="divide-y divide-slate-100">
+                <div id="pickedList" class="divide-y divide-slate-100">
+                    <!-- สร้างโดย JavaScript -->
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ========================================== -->
+    <!-- 3. แถบเพิ่มรายการด่วนติดขอบล่าง (Sticky Quick-Add Bar) -->
+    <!-- ========================================== -->
+    <div class="fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur border-t border-emerald-200 shadow-lg z-20">
+        <form id="addItemForm" onsubmit="handleAddItem(event)" class="max-w-2xl mx-auto px-2.5 py-2 flex items-center gap-1.5">
+            <!-- ชื่อสินค้า (สูง 42px ตัวอักษร 15px) -->
+            <input type="text" id="itemNameInput" required placeholder="+ เพิ่มรายการซื้อของ..." 
+                class="flex-1 min-w-0 h-[42px] bg-slate-50 border border-slate-300 text-slate-900 text-[15px] rounded-xl px-3 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 focus:bg-white">
+            
+            <!-- จำนวน/หน่วย -->
+            <input type="text" id="itemQtyInput" placeholder="จำนวน" 
+                class="w-20 sm:w-24 h-[42px] bg-slate-50 border border-slate-300 text-slate-800 text-[15px] rounded-xl px-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 focus:bg-white">
+            
+            <!-- หมวดหมู่ -->
+            <select id="itemCategorySelect" aria-label="เลือกหมวดหมู่"
+                class="w-24 sm:w-32 h-[42px] bg-slate-50 border border-slate-300 text-slate-700 text-[14px] font-medium rounded-xl px-2 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500">
+                <!-- เติมโดย JS -->
+            </select>
+
+            <!-- ปุ่มเพิ่ม -->
+            <button type="submit" class="h-[42px] bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-[15px] px-3.5 rounded-xl shadow-xs transition shrink-0 flex items-center gap-1">
+                <span>+ เพิ่ม</span>
+            </button>
+        </form>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL 1: จัดการหมวดหมู่ (Category Modal) -->
+    <!-- ========================================== -->
+    <div id="categoryModal" class="fixed inset-0 bg-slate-900/50 z-50 hidden items-center justify-center p-3">
+        <div class="bg-white rounded-2xl max-w-md w-full p-4 shadow-xl space-y-3 max-h-[85vh] flex flex-col">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-2.5">
+                <h3 class="text-base font-bold text-slate-800">⚙️ จัดการหมวดหมู่สินค้า</h3>
+                <button onclick="closeModal('categoryModal')" class="text-slate-400 hover:text-slate-600 px-2 py-1 text-lg">✕</button>
+            </div>
+
+            <form onsubmit="handleAddCategory(event)" class="flex gap-2">
+                <input type="text" id="newCategoryInput" required placeholder="ชื่อหมวดหมู่ใหม่..." 
+                    class="flex-1 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-[15px] focus:outline-none focus:border-emerald-500">
+                <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[14px] font-bold px-4 py-2 rounded-xl">เพิ่ม</button>
+            </form>
+
+            <div id="categoryManageList" class="space-y-2 overflow-y-auto flex-1"></div>
+
+            <div class="pt-2 border-t border-slate-100 text-right">
+                <button onclick="closeModal('categoryModal')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-[14px] px-4 py-2 rounded-xl">ปิดหน้าต่าง</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL 2: รายการซื้อบ่อย (Templates Modal) -->
+    <!-- ========================================== -->
+    <div id="templateModal" class="fixed inset-0 bg-slate-900/50 z-50 hidden items-center justify-center p-3">
+        <div class="bg-white rounded-2xl max-w-md w-full p-4 shadow-xl space-y-3 max-h-[85vh] flex flex-col">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-2.5">
+                <div>
+                    <h3 class="text-base font-bold text-slate-800">⭐ รายการซื้อบ่อย (Templates)</h3>
+                    <p class="text-[13px] text-slate-500">กดเลือกเพื่อเพิ่มเข้าลิสต์ซื้อของรอบนี้ทันที</p>
+                </div>
+                <button onclick="closeModal('templateModal')" class="text-slate-400 hover:text-slate-600 px-2 py-1 text-lg">✕</button>
+            </div>
+
+            <div class="flex justify-between items-center bg-amber-50 px-3 py-2 rounded-xl border border-amber-200/80">
+                <span class="text-[14px] text-amber-900 font-semibold">ดึงรายการซื้อบ่อยทั้งหมดลงลิสต์</span>
+                <button onclick="addAllTemplatesToList()" class="bg-amber-500 hover:bg-amber-600 text-white text-[13px] font-bold px-3 py-1.5 rounded-lg">
+                    + เพิ่มทั้งหมด
+                </button>
+            </div>
+
+            <div id="templateListContainer" class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-y-auto flex-1"></div>
+
+            <div class="pt-1 flex justify-between items-center">
+                <button onclick="saveCurrentToTemplates()" class="text-[13px] text-amber-700 hover:underline font-semibold">+ บันทึกลิสต์ปัจจุบันเข้าชุดซื้อบ่อย</button>
+                <button onclick="closeModal('templateModal')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-[14px] px-4 py-2 rounded-xl">เสร็จสิ้น</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL 3: แก้ไขรายการสินค้า (Edit Item Modal) -->
+    <!-- ========================================== -->
+    <div id="editItemModal" class="fixed inset-0 bg-slate-900/50 z-50 hidden items-center justify-center p-3">
+        <div class="bg-white rounded-2xl max-w-md w-full p-4 shadow-xl space-y-3">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-2.5">
+                <h3 class="text-base font-bold text-slate-800">แก้ไขรายละเอียดสินค้า</h3>
+                <button onclick="closeModal('editItemModal')" class="text-slate-400 hover:text-slate-600 px-2 py-1 text-lg">✕</button>
+            </div>
+
+            <form onsubmit="handleSaveEditItem(event)" class="space-y-3">
+                <input type="hidden" id="editItemId">
+                <div>
+                    <label class="block text-[13px] font-semibold text-slate-600 mb-1">ชื่อสินค้า</label>
+                    <input type="text" id="editItemName" required class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-[15px] focus:outline-none focus:border-emerald-500">
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="block text-[13px] font-semibold text-slate-600 mb-1">จำนวน / หน่วย</label>
+                        <input type="text" id="editItemQty" placeholder="เช่น 2 แพ็ค" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-[15px] focus:outline-none focus:border-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-[13px] font-semibold text-slate-600 mb-1">ราคารวมโดยประมาณ (฿)</label>
+                        <input type="number" id="editItemPrice" min="0" step="any" placeholder="0" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-[15px] focus:outline-none focus:border-emerald-500">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-[13px] font-semibold text-slate-600 mb-1">หมวดหมู่</label>
+                    <select id="editItemCategory" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-[15px] focus:outline-none focus:border-emerald-500"></select>
+                </div>
+
+                <div class="pt-1 flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('editItemModal')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-[14px] px-4 py-2 rounded-xl">ยกเลิก</button>
+                    <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[14px] px-5 py-2 rounded-xl">บันทึก</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL 4: จัดการสำรองข้อมูล (Tools Modal) -->
+    <!-- ========================================== -->
+    <div id="toolsModal" class="fixed inset-0 bg-slate-900/50 z-50 hidden items-center justify-center p-3">
+        <div class="bg-white rounded-2xl max-w-md w-full p-4 shadow-xl space-y-2.5">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-2.5">
+                <h3 class="text-base font-bold text-slate-800">สำรองข้อมูล & เครื่องมือ</h3>
+                <button onclick="closeModal('toolsModal')" class="text-slate-400 hover:text-slate-600 px-2 py-1 text-lg">✕</button>
+            </div>
+
+            <div class="space-y-2">
+                <button onclick="copySummaryForLine(); closeModal('toolsModal');" class="w-full flex items-center gap-3 p-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-left border border-emerald-200">
+                    <span class="text-lg">💬</span>
+                    <div>
+                        <div class="font-bold text-[14px]">คัดลอกรายการส่งเข้า LINE</div>
+                        <div class="text-[12px] text-emerald-700">สรุปรายการแยกตามสถานะ พร้อมส่งแชททันที</div>
+                    </div>
+                </button>
+
+                <button onclick="saveCurrentToTemplates(); closeModal('toolsModal');" class="w-full flex items-center gap-3 p-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 text-left border border-amber-200">
+                    <span class="text-lg">⭐</span>
+                    <div>
+                        <div class="font-bold text-[14px]">บันทึกรายการปัจจุบันเป็นชุดซื้อบ่อย</div>
+                        <div class="text-[12px] text-amber-700">เก็บรายการในหน้านี้ไว้ใช้ซ้ำในรอบหน้า</div>
+                    </div>
+                </button>
+
+                <button onclick="exportDataJson()" class="w-full flex items-center gap-3 p-3 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-800 text-left border border-slate-200">
+                    <span class="text-lg">💾</span>
+                    <div>
+                        <div class="font-bold text-[14px]">Export สำรองข้อมูล (.json)</div>
+                        <div class="text-[12px] text-slate-500">ดาวน์โหลดไฟล์เก็บไว้ในเครื่อง</div>
+                    </div>
+                </button>
+
+                <label class="w-full flex items-center gap-3 p-3 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-800 text-left border border-slate-200 cursor-pointer">
+                    <span class="text-lg">📂</span>
+                    <div>
+                        <div class="font-bold text-[14px]">Import นำเข้าข้อมูล (.json)</div>
+                        <div class="text-[12px] text-slate-500">กู้คืนรายการและหมวดหมู่จากไฟล์ที่สำรองไว้</div>
+                    </div>
+                    <input type="file" id="importFileInput" accept=".json" onchange="importDataJson(event)" class="hidden">
+                </label>
+
+                <button onclick="resetToFactoryDefault()" class="w-full flex items-center gap-3 p-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 text-left border border-rose-200">
+                    <span class="text-lg">🔄</span>
+                    <div>
+                        <div class="font-bold text-[14px]">รีเซ็ตข้อมูลตัวอย่างเริ่มต้น</div>
+                        <div class="text-[12px] text-rose-600">ล้างข้อมูลทั้งหมดและกลับไปใช้หมวดหมู่เริ่มต้น</div>
+                    </div>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- กล่องยืนยันการทำงาน (Custom Confirm Dialog) -->
+    <!-- ========================================== -->
+    <div id="confirmModal" class="fixed inset-0 bg-slate-900/50 z-50 hidden items-center justify-center p-3">
+        <div class="bg-white rounded-2xl max-w-xs w-full p-4 shadow-xl space-y-3 text-center">
+            <div>
+                <h4 id="confirmTitle" class="text-base font-bold text-slate-800">ยืนยันการทำรายการ</h4>
+                <p id="confirmMessage" class="text-[14px] text-slate-600 mt-1">คุณต้องการดำเนินการต่อใช่หรือไม่?</p>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="closeConfirmModal()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-[14px] py-2.5 rounded-xl">ยกเลิก</button>
+                <button id="confirmActionBtn" class="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-bold text-[14px] py-2.5 rounded-xl">ยืนยัน</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- แถบแจ้งเตือนด้านบน (Toast Notification) -->
+    <div id="toast" class="fixed top-14 left-1/2 -translate-x-1/2 z-50 bg-slate-800/95 text-white text-[14px] font-medium px-4 py-2 rounded-full shadow-md transition-all duration-200 opacity-0 pointer-events-none flex items-center gap-1.5">
+        <span id="toastIcon">✅</span>
+        <span id="toastMsg">บันทึกเรียบร้อย</span>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. การจัดการสถานะและข้อมูล (State & Storage)
+        // ==========================================
+        const STORAGE_KEY = 'hugoe_shopping_checklist_v1';
+
+        const DEFAULT_DATA = {
+            categories: [
+                { id: 'cat_hugoe', name: 'สต็อกร้าน hugoe' },
+                { id: 'cat_home', name: 'ของใช้เข้าบ้าน' },
+                { id: 'cat_bakery', name: 'วัตถุดิบ/เบเกอรี่' }
+            ],
+            activeCategory: 'ALL',
+            isPickedCollapsed: false,
+            items: [
+                { id: 'item_1', name: 'เมล็ดกาแฟคั่วกลาง', qty: '2 ถุง', categoryId: 'cat_hugoe', price: 780, checked: false, updatedAt: Date.now() },
+                { id: 'item_2', name: 'แก้วพลาสติก 16 ออนซ์ + ฝา', qty: '1 ลัง', categoryId: 'cat_hugoe', price: 650, checked: false, updatedAt: Date.now() - 100 },
+                { id: 'item_3', name: 'หลอดงอหุ้มฟิล์มสีดำ', qty: '2 แพ็ค', categoryId: 'cat_hugoe', price: 90, checked: false, updatedAt: Date.now() - 150 },
+                { id: 'item_4', name: 'นมสดพาสเจอร์ไรส์ (แกลลอน)', qty: '4 แกลลอน', categoryId: 'cat_bakery', price: 380, checked: false, updatedAt: Date.now() - 200 },
+                { id: 'item_5', name: 'นมข้นจืดคาร์เนชัน', qty: '6 กระป๋อง', categoryId: 'cat_bakery', price: 150, checked: false, updatedAt: Date.now() - 250 },
+                { id: 'item_6', name: 'ผงโกโก้แท้ 100%', qty: '1 ถุง', categoryId: 'cat_bakery', price: 220, checked: false, updatedAt: Date.now() - 280 },
+                { id: 'item_7', name: 'เนยสดแท้ชนิดจืด', qty: '2 ก้อน', categoryId: 'cat_bakery', price: 420, checked: true, updatedAt: Date.now() - 300 },
+                { id: 'item_8', name: 'กระดาษทิชชู่เช็ดหน้า', qty: '2 แพ็ค', categoryId: 'cat_home', price: 199, checked: false, updatedAt: Date.now() - 400 },
+                { id: 'item_9', name: 'ถุงขยะดำ 24x28 นิ้ว', qty: '1 แพ็ค', categoryId: 'cat_home', price: 55, checked: false, updatedAt: Date.now() - 450 },
+                { id: 'item_10', name: 'น้ำยาล้างจานสูตรอ่อนโยน', qty: '1 แกลลอน', categoryId: 'cat_home', price: 145, checked: true, updatedAt: Date.now() - 500 }
+            ],
+            templates: [
+                { id: 'tpl_1', name: 'เมล็ดกาแฟคั่วกลาง', qty: '2 ถุง', categoryId: 'cat_hugoe', price: 780 },
+                { id: 'tpl_2', name: 'นมสดพาสเจอร์ไรส์ (แกลลอน)', qty: '4 แกลลอน', categoryId: 'cat_bakery', price: 380 },
+                { id: 'tpl_3', name: 'นมข้นจืดคาร์เนชัน', qty: '1 ลัง', categoryId: 'cat_bakery', price: 540 },
+                { id: 'tpl_4', name: 'น้ำดื่มแพ็ค', qty: '3 แพ็ค', categoryId: 'cat_home', price: 150 }
+            ]
+        };
+
+        let appState = loadState();
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return JSON.parse(JSON.stringify(DEFAULT_DATA));
+                const parsed = JSON.parse(raw);
+                return {
+                    categories: Array.isArray(parsed.categories) && parsed.categories.length ? parsed.categories : DEFAULT_DATA.categories,
+                    activeCategory: parsed.activeCategory || 'ALL',
+                    isPickedCollapsed: Boolean(parsed.isPickedCollapsed),
+                    items: Array.isArray(parsed.items) ? parsed.items : [],
+                    templates: Array.isArray(parsed.templates) ? parsed.templates : []
+                };
+            } catch (err) {
+                return JSON.parse(JSON.stringify(DEFAULT_DATA));
+            }
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            } catch (err) {
+                showToast('ไม่สามารถบันทึกข้อมูลลงเครื่องได้', '⚠️');
+            }
+        }
+
+        // ==========================================
+        // 2. การแสดงผลหน้าจอแบบกะทัดรัด (Compact UI Render)
+        // ==========================================
+        function initApp() {
+            renderCategoryTabs();
+            populateCategorySelects();
+            applyPickedCollapseState();
+            renderLists();
+        }
+
+        // แถบหมวดหมู่ขนาดใหญ่ขึ้นอ่านง่ายและกดสะดวก
+        function renderCategoryTabs() {
+            const container = document.getElementById('categoryTabsContainer');
+            const unpickedTotal = appState.items.filter(i => !i.checked).length;
+
+            let html = `
+                <button onclick="selectCategory('ALL')" 
+                    class="shrink-0 px-3 py-1.5 rounded-lg text-[13px] sm:text-[14px] font-semibold transition flex items-center gap-1.5 ${
+                        appState.activeCategory === 'ALL' 
+                        ? 'bg-emerald-600 text-white' 
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    }">
+                    <span>ทั้งหมด</span>
+                    <span class="text-[12px] px-1.5 py-0.2 rounded-md ${appState.activeCategory === 'ALL' ? 'bg-emerald-500 text-white' : 'bg-slate-200 text-slate-700'}">${unpickedTotal}</span>
+                </button>
+            `;
+
+            appState.categories.forEach(cat => {
+                const count = appState.items.filter(i => i.categoryId === cat.id && !i.checked).length;
+                const isActive = appState.activeCategory === cat.id;
+                html += `
+                    <button onclick="selectCategory('${cat.id}')" 
+                        class="shrink-0 px-3 py-1.5 rounded-lg text-[13px] sm:text-[14px] font-semibold transition flex items-center gap-1.5 ${
+                            isActive 
+                            ? 'bg-emerald-600 text-white' 
+                            : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                        }">
+                        <span>${escapeHtml(cat.name)}</span>
+                        ${count > 0 ? `<span class="text-[12px] px-1.5 py-0.2 rounded-md ${isActive ? 'bg-emerald-500 text-white' : 'bg-emerald-100 text-emerald-700'}">${count}</span>` : ''}
+                    </button>
+                `;
+            });
+
+            html += `
+                <button onclick="openCategoryModal()" class="shrink-0 px-2.5 py-1.5 rounded-lg text-[14px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition" title="เพิ่มหมวดหมู่">
+                    +
+                </button>
+            `;
+
+            container.innerHTML = html;
+        }
+
+        function populateCategorySelects() {
+            const selects = [document.getElementById('itemCategorySelect'), document.getElementById('editItemCategory')];
+            const optionsHtml = appState.categories.map(cat => 
+                `<option value="${cat.id}">${escapeHtml(cat.name)}</option>`
+            ).join('');
+
+            selects.forEach(sel => {
+                if (!sel) return;
+                const prevVal = sel.value;
+                sel.innerHTML = optionsHtml;
+                if (sel.id === 'itemCategorySelect' && appState.activeCategory !== 'ALL') {
+                    sel.value = appState.activeCategory;
+                } else if (prevVal && appState.categories.some(c => c.id === prevVal)) {
+                    sel.value = prevVal;
+                }
+            });
+        }
+
+        function renderLists() {
+            const searchQuery = document.getElementById('searchInput').value.trim().toLowerCase();
+            document.getElementById('clearSearchBtn').classList.toggle('hidden', searchQuery === '');
+
+            const filteredItems = appState.items.filter(item => {
+                const matchCat = appState.activeCategory === 'ALL' || item.categoryId === appState.activeCategory;
+                const matchSearch = !searchQuery || item.name.toLowerCase().includes(searchQuery) || (item.qty && item.qty.toLowerCase().includes(searchQuery));
+                return matchCat && matchSearch;
+            });
+
+            const unpickedItems = filteredItems.filter(i => !i.checked);
+            const pickedItems = filteredItems.filter(i => i.checked);
+
+            document.getElementById('unpickedCountBadge').textContent = unpickedItems.length;
+            document.getElementById('pickedCountBadge').textContent = pickedItems.length;
+
+            updateSummaryStats(filteredItems);
+
+            // Render รายการรอหยิบ (แถวละ ~48-52px)
+            const unpickedContainer = document.getElementById('unpickedList');
+            if (unpickedItems.length === 0) {
+                unpickedContainer.innerHTML = `
+                    <div class="py-7 text-center text-slate-400 text-[14px]">
+                        🎉 ไม่มีรายการค้างซื้อในหมวดนี้ (พิมพ์เพิ่มด้านล่างหรือกด ⭐ ซื้อบ่อย)
+                    </div>
+                `;
+            } else {
+                unpickedContainer.innerHTML = unpickedItems.map(item => createCompactRowHtml(item)).join('');
+            }
+
+            // Render รายการหยิบแล้ว
+            const pickedContainer = document.getElementById('pickedList');
+            if (pickedItems.length === 0) {
+                pickedContainer.innerHTML = `
+                    <div class="py-4 text-center text-[13px] text-slate-400">
+                        ยังไม่มีสินค้าในตะกร้า
+                    </div>
+                `;
+            } else {
+                pickedContainer.innerHTML = pickedItems.map(item => createCompactRowHtml(item)).join('');
+            }
+        }
+
+        // สร้างแถวรายการสินค้าแบบ Comfortable Compact (Height ~48-52px)
+        function createCompactRowHtml(item) {
+            const category = appState.categories.find(c => c.id === item.categoryId);
+            const catName = category ? category.name : 'ทั่วไป';
+            const isChecked = item.checked;
+            const isStarred = appState.templates.some(t => t.name.toLowerCase() === item.name.toLowerCase());
+
+            return `
+                <div class="group flex items-center justify-between gap-2 px-3 py-2 min-h-[50px] transition-colors ${
+                    isChecked ? 'bg-slate-50/70' : 'bg-white hover:bg-emerald-50/40'
+                }">
+                    <!-- ส่วนซ้าย: กดติ๊กถูกได้ทั้งแถบ -->
+                    <div onclick="toggleItemCheck('${item.id}')" class="flex items-center gap-2.5 flex-1 min-w-0 cursor-pointer py-0.5">
+                        <!-- กล่องติ๊กถูกขนาด 24x24px กดง่ายด้วยนิ้วโป้ง -->
+                        <button type="button" aria-label="ติ๊กถูก" class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-all ${
+                            isChecked 
+                            ? 'bg-emerald-500 text-white animate-check' 
+                            : 'border-2 border-slate-300 bg-white group-hover:border-emerald-500'
+                        }">
+                            ${isChecked ? `
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path>
+                                </svg>
+                            ` : ''}
+                        </button>
+
+                        <!-- ข้อมูลเรียงอย่างลงตัว อ่านง่ายคมชัด -->
+                        <div class="flex items-center gap-1.5 flex-1 min-w-0 flex-wrap">
+                            <!-- ชื่อสินค้า 16px ตัวหนาสีเข้ม -->
+                            <span class="text-[16px] font-semibold leading-snug ${
+                                isChecked ? 'line-through text-slate-400 font-normal' : 'text-slate-900'
+                            }">
+                                ${escapeHtml(item.name)}
+                            </span>
+
+                            <!-- จำนวน/หน่วย 14px -->
+                            ${item.qty ? `
+                                <span class="text-[14px] font-bold px-2 py-0.2 rounded-md shrink-0 ${
+                                    isChecked ? 'bg-slate-200/70 text-slate-400' : 'bg-emerald-50 text-emerald-700 border border-emerald-200/80'
+                                }">
+                                    ${escapeHtml(item.qty)}
+                                </span>
+                            ` : ''}
+
+                            <!-- ป้ายหมวดหมู่ 12px (แสดงเฉพาะตอนดูแท็บ "ทั้งหมด") -->
+                            ${appState.activeCategory === 'ALL' ? `
+                                <span class="text-[12px] font-medium px-1.5 py-0.2 rounded-md bg-slate-100 text-slate-600 shrink-0">
+                                    ${escapeHtml(catName)}
+                                </span>
+                            ` : ''}
+
+                            <!-- ราคา 14px -->
+                            ${item.price > 0 ? `
+                                <span class="text-[14px] font-bold shrink-0 ${isChecked ? 'text-slate-400' : 'text-amber-700'}">
+                                    ฿${formatNumber(item.price)}
+                                </span>
+                            ` : ''}
+                        </div>
+                    </div>
+
+                    <!-- ส่วนขวา: ปุ่มดาว ⭐, แก้ไข และ ลบ ขนาด 32x32px -->
+                    <div class="flex items-center gap-0.5 shrink-0">
+                        <button onclick="toggleSingleTemplate('${item.id}')" class="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-amber-50 transition ${isStarred ? 'text-amber-400' : 'text-slate-300 hover:text-amber-400'}" title="บันทึกเป็นรายการซื้อบ่อย">
+                            <svg class="w-4 h-4" fill="${isStarred ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"></path>
+                            </svg>
+                        </button>
+                        <button onclick="openEditItemModal('${item.id}')" class="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 transition" title="แก้ไข / ใส่ราคา">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path>
+                            </svg>
+                        </button>
+                        <button onclick="deleteItem('${item.id}')" class="w-8 h-8 flex items-center justify-center rounded-lg text-slate-300 hover:text-rose-600 hover:bg-rose-50 transition" title="ลบรายการ">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function updateSummaryStats(itemsList) {
+            const total = itemsList.length;
+            const picked = itemsList.filter(i => i.checked).length;
+            const percent = total === 0 ? 0 : Math.round((picked / total) * 100);
+
+            const totalPrice = itemsList.reduce((sum, i) => sum + (Number(i.price) || 0), 0);
+            const pickedPrice = itemsList.filter(i => i.checked).reduce((sum, i) => sum + (Number(i.price) || 0), 0);
+
+            document.getElementById('progressBadge').textContent = `หยิบแล้ว ${picked}/${total}`;
+            document.getElementById('priceSummaryText').textContent = pickedPrice > 0 
+                ? `฿${formatNumber(pickedPrice)} / ฿${formatNumber(totalPrice)}` 
+                : `รวม ฿${formatNumber(totalPrice)}`;
+            document.getElementById('progressBar').style.width = `${percent}%`;
+        }
+
+        // ย่อ/ขยาย กลุ่ม "หยิบใส่ตะกร้าแล้ว"
+        function togglePickedCollapse() {
+            appState.isPickedCollapsed = !appState.isPickedCollapsed;
+            saveState();
+            applyPickedCollapseState();
+        }
+
+        function applyPickedCollapseState() {
+            const container = document.getElementById('pickedListContainer');
+            const chevron = document.getElementById('pickedChevron');
+            if (appState.isPickedCollapsed) {
+                container.classList.add('hidden');
+                chevron.style.transform = 'rotate(-90deg)';
+            } else {
+                container.classList.remove('hidden');
+                chevron.style.transform = 'rotate(0deg)';
+            }
+        }
+
+        // ==========================================
+        // 3. การจัดการรายการสินค้า (Item Actions)
+        // ==========================================
+        function handleAddItem(e) {
+            e.preventDefault();
+            const nameInput = document.getElementById('itemNameInput');
+            const qtyInput = document.getElementById('itemQtyInput');
+            const catSelect = document.getElementById('itemCategorySelect');
+
+            const name = nameInput.value.trim();
+            if (!name) return;
+
+            const newItem = {
+                id: 'item_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+                name: name,
+                qty: qtyInput.value.trim(),
+                categoryId: catSelect.value || appState.categories[0].id,
+                price: 0,
+                checked: false,
+                updatedAt: Date.now()
+            };
+
+            appState.items.unshift(newItem);
+            saveState();
+
+            nameInput.value = '';
+            qtyInput.value = '';
+            nameInput.focus();
+
+            renderCategoryTabs();
+            renderLists();
+            showToast(`เพิ่ม "${newItem.name}" แล้ว`, '🛒');
+        }
+
+        function toggleItemCheck(itemId) {
+            const item = appState.items.find(i => i.id === itemId);
+            if (!item) return;
+
+            item.checked = !item.checked;
+            item.updatedAt = Date.now();
+            saveState();
+
+            renderCategoryTabs();
+            renderLists();
+        }
+
+        function deleteItem(itemId) {
+            appState.items = appState.items.filter(i => i.id !== itemId);
+            saveState();
+            renderCategoryTabs();
+            renderLists();
+            showToast('ลบรายการแล้ว', '🗑️');
+        }
+
+        function openEditItemModal(itemId) {
+            const item = appState.items.find(i => i.id === itemId);
+            if (!item) return;
+
+            populateCategorySelects();
+            document.getElementById('editItemId').value = item.id;
+            document.getElementById('editItemName').value = item.name;
+            document.getElementById('editItemQty').value = item.qty || '';
+            document.getElementById('editItemPrice').value = item.price || '';
+            document.getElementById('editItemCategory').value = item.categoryId;
+
+            openModal('editItemModal');
+        }
+
+        function handleSaveEditItem(e) {
+            e.preventDefault();
+            const id = document.getElementById('editItemId').value;
+            const item = appState.items.find(i => i.id === id);
+            if (!item) return;
+
+            item.name = document.getElementById('editItemName').value.trim();
+            item.qty = document.getElementById('editItemQty').value.trim();
+            item.price = parseFloat(document.getElementById('editItemPrice').value) || 0;
+            item.categoryId = document.getElementById('editItemCategory').value;
+            item.updatedAt = Date.now();
+
+            saveState();
+            closeModal('editItemModal');
+            renderCategoryTabs();
+            renderLists();
+            showToast('บันทึกการแก้ไขแล้ว', '✅');
+        }
+
+        function uncheckAllItems() {
+            if (!appState.items.some(i => i.checked)) {
+                showToast('ไม่มีรายการที่ติ๊กถูกอยู่', 'ℹ️');
+                return;
+            }
+            showConfirm('รีเซ็ตสถานะติ๊กถูกทั้งหมด?', 'รายการทั้งหมดจะกลับไปอยู่ในกลุ่ม "ต้องซื้อ / รอหยิบ"', () => {
+                appState.items.forEach(i => i.checked = false);
+                saveState();
+                renderCategoryTabs();
+                renderLists();
+                showToast('รีเซ็ตสถานะเรียบร้อย', '🔄');
+            });
+        }
+
+        function clearPickedItems() {
+            const pickedCount = appState.items.filter(i => i.checked).length;
+            if (pickedCount === 0) {
+                showToast('ไม่มีรายการที่หยิบแล้วให้ล้าง', 'ℹ️');
+                return;
+            }
+            showConfirm(`ล้างรายการที่หยิบแล้ว (${pickedCount} รายการ)?`, 'รายการที่ติ๊กถูกแล้วจะถูกลบออกจากลิสต์นี้', () => {
+                appState.items = appState.items.filter(i => !i.checked);
+                saveState();
+                renderCategoryTabs();
+                renderLists();
+                showToast(`ล้าง ${pickedCount} รายการเรียบร้อย`, '🧹');
+            });
+        }
+
+        function clearSearch() {
+            document.getElementById('searchInput').value = '';
+            renderLists();
+        }
+
+        // ==========================================
+        // 4. การจัดการหมวดหมู่ (Category Actions)
+        // ==========================================
+        function selectCategory(catId) {
+            appState.activeCategory = catId;
+            saveState();
+            renderCategoryTabs();
+            populateCategorySelects();
+            renderLists();
+        }
+
+        function openCategoryModal() {
+            renderCategoryManageList();
+            openModal('categoryModal');
+        }
+
+        function renderCategoryManageList() {
+            const container = document.getElementById('categoryManageList');
+            container.innerHTML = appState.categories.map(cat => `
+                <div class="flex items-center justify-between gap-2 p-2.5 bg-slate-50 rounded-xl border border-slate-200">
+                    <input type="text" value="${escapeHtml(cat.name)}" onchange="renameCategory('${cat.id}', this.value)" 
+                        class="flex-1 bg-transparent font-semibold text-[15px] text-slate-800 focus:bg-white focus:px-2 focus:py-1 rounded focus:outline-none focus:border-emerald-500">
+                    ${appState.categories.length > 1 ? `
+                        <button onclick="deleteCategory('${cat.id}')" class="text-rose-500 hover:bg-rose-50 px-2.5 py-1 rounded-lg text-[13px] font-semibold">ลบ</button>
+                    ` : '<span class="text-[12px] text-slate-400 px-1">หลัก</span>'}
+                </div>
+            `).join('');
+        }
+
+        function handleAddCategory(e) {
+            e.preventDefault();
+            const input = document.getElementById('newCategoryInput');
+            const name = input.value.trim();
+            if (!name) return;
+
+            appState.categories.push({ id: 'cat_' + Date.now(), name: name });
+            saveState();
+
+            input.value = '';
+            renderCategoryManageList();
+            renderCategoryTabs();
+            populateCategorySelects();
+            showToast(`เพิ่มหมวดหมู่ "${name}" แล้ว`, '📁');
+        }
+
+        function renameCategory(catId, newName) {
+            const trimmed = newName.trim();
+            if (!trimmed) return;
+            const cat = appState.categories.find(c => c.id === catId);
+            if (cat) {
+                cat.name = trimmed;
+                saveState();
+                renderCategoryTabs();
+                populateCategorySelects();
+                renderLists();
+                showToast('เปลี่ยนชื่อหมวดหมู่แล้ว', '✅');
+            }
+        }
+
+        function deleteCategory(catId) {
+            if (appState.categories.length <= 1) return;
+            const fallbackId = appState.categories.find(c => c.id !== catId).id;
+            
+            appState.items.forEach(item => { if (item.categoryId === catId) item.categoryId = fallbackId; });
+            appState.templates.forEach(tpl => { if (tpl.categoryId === catId) tpl.categoryId = fallbackId; });
+
+            appState.categories = appState.categories.filter(c => c.id !== catId);
+            if (appState.activeCategory === catId) appState.activeCategory = 'ALL';
+
+            saveState();
+            renderCategoryManageList();
+            renderCategoryTabs();
+            populateCategorySelects();
+            renderLists();
+            showToast('ลบหมวดหมู่แล้ว', '🗑️');
+        }
+
+        // ==========================================
+        // 5. การจัดการรายการซื้อบ่อย (Templates)
+        // ==========================================
+        function openTemplateModal() {
+            renderTemplateList();
+            openModal('templateModal');
+        }
+
+        function renderTemplateList() {
+            const container = document.getElementById('templateListContainer');
+            if (appState.templates.length === 0) {
+                container.innerHTML = `<div class="text-center py-6 text-slate-400 text-[14px]">ยังไม่มีรายการซื้อบ่อย (กดรูปดาว ⭐ ที่รายการเพื่อบันทึก)</div>`;
+                return;
+            }
+
+            container.innerHTML = appState.templates.map(tpl => {
+                const cat = appState.categories.find(c => c.id === tpl.categoryId);
+                return `
+                    <div class="flex items-center justify-between gap-2 px-3 py-2.5 bg-white hover:bg-slate-50">
+                        <div class="min-w-0 flex-1 flex items-center gap-1.5 flex-wrap">
+                            <span class="font-semibold text-[15px] text-slate-800 truncate">${escapeHtml(tpl.name)}</span>
+                            ${tpl.qty ? `<span class="text-[13px] font-semibold bg-emerald-50 text-emerald-700 px-2 py-0.2 rounded">${escapeHtml(tpl.qty)}</span>` : ''}
+                            <span class="text-[12px] text-slate-500">[${cat ? escapeHtml(cat.name) : 'ทั่วไป'}]</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button onclick="addTemplateToList('${tpl.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[13px] font-bold px-2.5 py-1.5 rounded-lg">
+                                + เพิ่ม
+                            </button>
+                            <button onclick="removeTemplate('${tpl.id}')" class="text-slate-400 hover:text-rose-500 px-2 py-1 rounded-lg text-sm">✕</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function toggleSingleTemplate(itemId) {
+            const item = appState.items.find(i => i.id === itemId);
+            if (!item) return;
+
+            const existingIdx = appState.templates.findIndex(t => t.name.toLowerCase() === item.name.toLowerCase());
+            if (existingIdx > -1) {
+                appState.templates.splice(existingIdx, 1);
+                showToast(`นำ "${item.name}" ออกจากซื้อบ่อย`, '⭐');
+            } else {
+                appState.templates.unshift({
+                    id: 'tpl_' + Date.now(),
+                    name: item.name,
+                    qty: item.qty,
+                    categoryId: item.categoryId,
+                    price: item.price
+                });
+                showToast(`บันทึก "${item.name}" เป็นซื้อบ่อยแล้ว`, '⭐');
+            }
+            saveState();
+            renderLists();
+        }
+
+        function saveCurrentToTemplates() {
+            if (appState.items.length === 0) {
+                showToast('ไม่มีรายการให้บันทึก', 'ℹ️');
+                return;
+            }
+            let addedCount = 0;
+            appState.items.forEach(item => {
+                if (!appState.templates.some(t => t.name.toLowerCase() === item.name.toLowerCase())) {
+                    appState.templates.push({
+                        id: 'tpl_' + Date.now() + '_' + Math.random().toString(36).substr(2, 3),
+                        name: item.name,
+                        qty: item.qty,
+                        categoryId: item.categoryId,
+                        price: item.price
+                    });
+                    addedCount++;
+                }
+            });
+            saveState();
+            renderTemplateList();
+            renderLists();
+            showToast(addedCount > 0 ? `บันทึกเพิ่ม ${addedCount} รายการลงชุดซื้อบ่อยแล้ว` : 'รายการทั้งหมดอยู่ในชุดซื้อบ่อยแล้ว', '⭐');
+        }
+
+        function addTemplateToList(tplId) {
+            const tpl = appState.templates.find(t => t.id === tplId);
+            if (!tpl) return;
+
+            appState.items.unshift({
+                id: 'item_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+                name: tpl.name,
+                qty: tpl.qty,
+                categoryId: appState.categories.some(c => c.id === tpl.categoryId) ? tpl.categoryId : appState.categories[0].id,
+                price: tpl.price || 0,
+                checked: false,
+                updatedAt: Date.now()
+            });
+
+            saveState();
+            renderCategoryTabs();
+            renderLists();
+            showToast(`เพิ่ม "${tpl.name}" ลงลิสต์แล้ว`, '🛒');
+        }
+
+        function addAllTemplatesToList() {
+            if (appState.templates.length === 0) return;
+            appState.templates.forEach(tpl => {
+                appState.items.unshift({
+                    id: 'item_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+                    name: tpl.name,
+                    qty: tpl.qty,
+                    categoryId: appState.categories.some(c => c.id === tpl.categoryId) ? tpl.categoryId : appState.categories[0].id,
+                    price: tpl.price || 0,
+                    checked: false,
+                    updatedAt: Date.now()
+                });
+            });
+            saveState();
+            closeModal('templateModal');
+            renderCategoryTabs();
+            renderLists();
+            showToast(`ดึงรายการซื้อบ่อย ${appState.templates.length} รายการลงลิสต์แล้ว`, '🛒');
+        }
+
+        function removeTemplate(tplId) {
+            appState.templates = appState.templates.filter(t => t.id !== tplId);
+            saveState();
+            renderTemplateList();
+            renderLists();
+        }
+
+        // ==========================================
+        // 6. แชร์ส่ง LINE และ สำรองข้อมูล JSON
+        // ==========================================
+        function copySummaryForLine() {
+            const unpicked = appState.items.filter(i => !i.checked);
+            const picked = appState.items.filter(i => i.checked);
+            const totalEst = appState.items.reduce((sum, i) => sum + (Number(i.price) || 0), 0);
+
+            let text = `🛒 รายการซื้อของ & สต็อกสินค้า\n━━━━━━━━━━━━━━━\n`;
+
+            if (unpicked.length > 0) {
+                text += `📌 ยังไม่ได้หยิบ (${unpicked.length} รายการ):\n`;
+                unpicked.forEach((item, idx) => {
+                    const cat = appState.categories.find(c => c.id === item.categoryId)?.name || '';
+                    text += `${idx + 1}. ${item.name}${item.qty ? ` (${item.qty})` : ''} [${cat}]\n`;
+                });
+            } else {
+                text += `✅ หยิบครบทุกรายการแล้ว!\n`;
+            }
+
+            if (picked.length > 0) {
+                text += `\n🛍️ หยิบใส่ตะกร้าแล้ว (${picked.length} รายการ):\n`;
+                picked.forEach(item => {
+                    text += `✓ ${item.name}${item.qty ? ` (${item.qty})` : ''}\n`;
+                });
+            }
+
+            if (totalEst > 0) {
+                text += `\n💰 งบประมาณรวมโดยประมาณ: ฿${formatNumber(totalEst)}`;
+            }
+
+            const textArea = document.createElement("textarea");
+            textArea.value = text;
+            textArea.style.position = "fixed";
+            textArea.style.left = "-9999px";
+            document.body.appendChild(textArea);
+            textArea.select();
+            try {
+                document.execCommand('copy');
+                showToast('คัดลอกสรุปรายการแล้ว! พร้อมวางส่งใน LINE', '💬');
+            } catch (err) {
+                showToast('ไม่สามารถคัดลอกข้อความได้', '⚠️');
+            }
+            document.body.removeChild(textArea);
+        }
+
+        function exportDataJson() {
+            const dataStr = JSON.stringify(appState, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const dateStr = new Date().toISOString().slice(0, 10);
+            a.href = url;
+            a.download = `shopping-stock-backup-${dateStr}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('ดาวน์โหลดไฟล์สำรองข้อมูลแล้ว', '💾');
+        }
+
+        function importDataJson(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (!imported.categories || !imported.items) throw new Error('Invalid format');
+                    appState = {
+                        categories: imported.categories,
+                        activeCategory: 'ALL',
+                        isPickedCollapsed: false,
+                        items: imported.items,
+                        templates: imported.templates || []
+                    };
+                    saveState();
+                    closeModal('toolsModal');
+                    initApp();
+                    showToast('นำเข้าข้อมูลสำเร็จเรียบร้อย!', '📂');
+                } catch (err) {
+                    showToast('ไฟล์ไม่ถูกต้อง กรุณาเลือกไฟล์สำรองของแอปนี้', '⚠️');
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        function resetToFactoryDefault() {
+            showConfirm('รีเซ็ตข้อมูลทั้งหมด?', 'รายการปัจจุบันทั้งหมดจะถูกลบและกลับไปใช้ข้อมูลตัวอย่างเริ่มต้น', () => {
+                appState = JSON.parse(JSON.stringify(DEFAULT_DATA));
+                saveState();
+                closeModal('toolsModal');
+                initApp();
+                showToast('รีเซ็ตข้อมูลเรียบร้อยแล้ว', '🔄');
+            });
+        }
+
+        // ==========================================
+        // 7. ฟังก์ชันเสริม (Utilities & Modals)
+        // ==========================================
+        function openModal(id) {
+            const modal = document.getElementById(id);
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeModal(id) {
+            const modal = document.getElementById(id);
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        let confirmCallback = null;
+        function showConfirm(title, message, onConfirm) {
+            document.getElementById('confirmTitle').textContent = title;
+            document.getElementById('confirmMessage').textContent = message;
+            confirmCallback = onConfirm;
+            
+            document.getElementById('confirmActionBtn').onclick = () => {
+                if (confirmCallback) confirmCallback();
+                closeConfirmModal();
+            };
+            openModal('confirmModal');
+        }
+
+        function closeConfirmModal() {
+            closeModal('confirmModal');
+            confirmCallback = null;
+        }
+
+        let toastTimer = null;
+        function showToast(msg, icon = '✅') {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMsg').textContent = msg;
+            document.getElementById('toastIcon').textContent = icon;
+            
+            toast.classList.remove('opacity-0', '-translate-y-2');
+            toast.classList.add('opacity-100', 'translate-y-0');
+
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-2');
+                toast.classList.remove('opacity-100', 'translate-y-0');
+            }, 2200);
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function formatNumber(num) {
+            return Number(num).toLocaleString('th-TH', { maximumFractionDigits: 2 });
+        }
+
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
+```
